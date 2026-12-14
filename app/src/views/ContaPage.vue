@@ -16,7 +16,16 @@
         </button>
       </form>
 
-      <router-link to="/abas/conta/pessoas" class="pessoas-entrada cartao-rs">
+      <router-link to="/abas/conta/gosto" class="pessoas-entrada cartao-rs">
+        <span class="linha__icone"><ion-icon :icon="sparklesOutline" aria-hidden="true" /></span>
+        <span class="linha__texto">
+          <span class="linha__titulo">Seu gosto</span>
+          <span class="linha__meta">Do jeito que o Chasque entende</span>
+        </span>
+        <ion-icon :icon="chevronForward" class="linha__seta" aria-hidden="true" />
+      </router-link>
+
+      <router-link to="/abas/conta/pessoas" class="pessoas-entrada agenda-entrada cartao-rs">
         <span class="linha__icone"><ion-icon :icon="peopleOutline" aria-hidden="true" /></span>
         <span class="linha__texto">
           <span class="linha__titulo">Pessoas de confiança</span>
@@ -99,7 +108,7 @@
 <script setup lang="ts">
 import type { EstadoAgenda } from '@/types'
 import { alertController, IonContent, IonIcon, IonPage, IonToggle, onIonViewWillEnter, toastController } from '@ionic/vue'
-import { calendarOutline, chevronForward, downloadOutline, logOutOutline, peopleOutline, trashOutline } from 'ionicons/icons'
+import { calendarOutline, chevronForward, downloadOutline, logOutOutline, peopleOutline, sparklesOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Campo from '@/components/Campo.vue'

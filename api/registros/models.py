@@ -72,3 +72,14 @@ class PesoGosto(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["usuario", "tag", "ocasiao"], name="peso_unico"),
         ]
+
+
+class GostoEsquecido(models.Model):
+    """Motivo que a pessoa tirou do próprio gosto na tela Seu gosto. Fica fora do perfil e das sugestões."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="gostos_esquecidos")
+    tag = models.ForeignKey("lugares.Tag", on_delete=models.CASCADE)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["usuario", "tag"], name="gosto_esquecido_unico")]

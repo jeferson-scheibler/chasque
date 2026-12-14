@@ -26,6 +26,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'conta', component: () => import('@/views/ContaPage.vue') },
       { path: 'conta/pessoas', component: () => import('@/views/PessoasPage.vue') },
       { path: 'conta/agenda', component: () => import('@/views/AgendaPage.vue') },
+      { path: 'conta/gosto', component: () => import('@/views/GostoPage.vue') },
       { path: 'conta/pessoas/:id(\\d+)', component: () => import('@/views/PessoaPage.vue') },
     ],
   },

@@ -564,3 +564,100 @@ class ComunidadeTests(Base):
         primeira = r.data["resultados"][0]
         self.assertEqual(primeira["lugar"]["nome"], "Doceria da Vó")
         self.assertEqual(primeira["comunidade"], {"doces": 3})
+
+
+class GostoTests(Base):
+    """Seu gosto: o perfil em frases, e esquecer um motivo tira ele do perfil e das sugestões."""
+
+    url_gosto = "/api/me/gosto/"
+
+    def linhas(self):
+        r = self.client.get(self.url_gosto)
+        self.assertEqual(r.status_code, 200)
+        return {l["tag"]: l for l in r.data["linhas"]}
+
+    def salvar_com_motivo(self, slugs, lugar=None, estado="confirmada"):
+        salvo = Salvo.objects.create(usuario=self.ana, lugar=lugar, url=f"https://www.instagram.com/p/{Salvo.objects.count()}/",
+                                     tipo="post")
+        intencao = Intencao.objects.create(salvo=salvo, frase="Algo", estado=estado)
+        intencao.tags.set(Tag.objects.filter(slug__in=slugs))
+        return intencao
+
+    def test_sem_dados_nao_inventa_nada(self):
+        r = self.client.get(self.url_gosto)
+        self.assertEqual(r.data, {"linhas": [], "esquecidos": [], "visitas": 0, "motivos_salvos": 0})
+
+    def test_nota_alta_e_baixa_com_a_prova(self):
+        self.registrar(nota=5, tags=["cafe-colonial", "silencioso"])
+        self.registrar(nota=4, tags=["cafe-colonial", "musica-ao-vivo"])
+        self.registrar(nota=2, tags=["musica-ao-vivo"], ocasiao="amigos")
+        self.registrar(nota=1, tags=["musica-ao-vivo"], ocasiao="amigos")
+        linhas = self.linhas()
+        self.assertEqual(linhas["cafe-colonial"]["tipo"], "gosta")
+        self.assertEqual(linhas["cafe-colonial"]["depois"], ", a sua nota média é 4,5.")
+        self.assertEqual(linhas["cafe-colonial"]["prova"], "2 visitas")
+        self.assertEqual(linhas["musica-ao-vivo"]["tipo"], "nao_curte")
+        self.assertNotIn("silencioso", linhas)  # uma visita só não diz nada
+
+    def test_salva_muito_mas_nao_foi_ou_nao_gostou(self):
+        for _ in range(2):
+            self.salvar_com_motivo(["vista-bonita"])
+            self.salvar_com_motivo(["natureza"])
+        self.salvar_com_motivo(["doces"], estado="pendente")
+        self.salvar_com_motivo(["doces"], estado="pendente")
+        self.registrar(nota=2, tags=["natureza"])
+        linhas = self.linhas()
+        self.assertEqual(linhas["vista-bonita"]["antes"], "Você salvou 2 links por")
+        self.assertEqual(linhas["vista-bonita"]["tipo"], "pendente")
+        self.assertEqual(linhas["natureza"]["tipo"], "contraste")
+        self.assertNotIn("doces", linhas)  # ainda não lido
+
+    def test_valeu_a_pena_vira_frase(self):
+        intencao = self.salvar_com_motivo(["natureza"], lugar=self.cascata)
+        for resposta in ["sim", "sim", "nao"]:
+            self.registrar(lugar_id=self.cascata.id, nota=3, tags=["silencioso"], intencao_id=intencao.id,
+                           expectativa=resposta)
+        self.assertEqual(self.linhas()["natureza"]["depois"], " valeu em 2 de 3 visitas.")
+
+    def test_ocasiao_e_escolha_do_comeco(self):
+        self.registrar(nota=5, tags=["cerveja-artesanal"], ocasiao="amigos")
+        self.registrar(nota=2, tags=["cerveja-artesanal"], ocasiao="casal")
+        self.assertNotIn("cerveja-artesanal", self.linhas())  # uma visita com amigos ainda não diz nada
+        self.registrar(nota=4, tags=["cerveja-artesanal"], ocasiao="amigos")
+        self.client.put("/api/me/preferencias/", {"tags": ["churrasco"]}, format="json")
+        linhas = self.linhas()
+        self.assertEqual(linhas["cerveja-artesanal"]["antes"], "Com amigos,")
+        self.assertEqual(linhas["churrasco"]["tipo"], "declarada")
+
+    def test_esquecer_tira_do_perfil_e_das_sugestoes_e_volta(self):
+        from .sugestoes import pesos_da_pessoa
+
+        self.registrar(nota=5, tags=["cafe-colonial", "silencioso"])
+        self.registrar(nota=5, tags=["cafe-colonial"])
+        self.client.put("/api/me/preferencias/", {"tags": ["cafe-colonial"]}, format="json")
+
+        r = self.client.put(f"{self.url_gosto}esquecidos/cafe-colonial/")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("cafe-colonial", {l["tag"] for l in r.data["linhas"]})
+        self.assertEqual(r.data["esquecidos"], [{"tag": "cafe-colonial", "nome": "Café colonial"}])
+        self.assertNotIn("cafe-colonial", self.pesos())
+        self.assertNotIn("cafe-colonial", pesos_da_pessoa(self.ana))
+        self.assertIn("silencioso", self.pesos())
+
+        self.registrar(nota=5, tags=["cafe-colonial"])  # visita nova também não traz de volta
+        self.assertNotIn("cafe-colonial", self.pesos())
+
+        r = self.client.delete(f"{self.url_gosto}esquecidos/cafe-colonial/")
+        self.assertEqual(r.data["esquecidos"], [])
+        self.assertEqual(self.pesos()["cafe-colonial"], 3.0)
+        self.assertEqual(r.data["linhas"][0]["tag"], "cafe-colonial")
+
+    def test_motivo_desconhecido_e_so_o_proprio_gosto(self):
+        self.assertEqual(self.client.put(f"{self.url_gosto}esquecidos/nao-existe/").status_code, 404)
+        self.registrar(nota=5, tags=["doces"])
+        self.registrar(nota=5, tags=["doces"])
+        self.client.force_authenticate(self.bia)
+        self.assertEqual(self.client.get(self.url_gosto).data["linhas"], [])
+        self.client.put(f"{self.url_gosto}esquecidos/doces/")
+        self.client.force_authenticate(self.ana)
+        self.assertIn("doces", self.linhas())

@@ -109,8 +109,9 @@ Esse é o sinal que separa "o lugar é bom" de "o lugar é bom para o que eu pro
 
 ## Depois (fora deste plano)
 
-- **Seu gosto:** tela que mostra o perfil em frases ("você salva muita vista, mas volta é nos aconchegantes"),
-  com opção de apagar qualquer linha.
+- **Seu gosto (feito):** tela em Conta que mostra o perfil em frases, cada uma com a prova ao lado. Apagar uma
+  frase esquece o motivo (`registros.GostoEsquecido`): ele sai do perfil e das sugestões até a pessoa trazê-lo de
+  volta. As regras estão em `registros/gosto.py`.
 - **Dicas da internet:** Gemini com busca do Google, guardado por lugar (não por pessoa), com fonte e data.
 
 ## Testes

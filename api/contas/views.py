@@ -162,7 +162,7 @@ class ExportarView(APIView):
 
     def get(self, request):
         from agenda.models import Agenda, Roteiro
-        from registros.models import PesoGosto, PreferenciaDeclarada, Registro
+        from registros.models import GostoEsquecido, PesoGosto, PreferenciaDeclarada, Registro
         from salvos.models import Salvo
 
         usuario = request.user
@@ -229,6 +229,9 @@ class ExportarView(APIView):
                     c.seguidor.nome for c in usuario.confianca_recebida.select_related("seguidor") if c.estado == "aceito"
                 ],
             },
+            "gostos_esquecidos": sorted(
+                GostoEsquecido.objects.filter(usuario=usuario).values_list("tag__slug", flat=True)
+            ),
             "perfil_de_gosto": [
                 {"tag": p.tag.slug, "ocasiao": p.ocasiao, "peso": p.peso}
                 for p in PesoGosto.objects.filter(usuario=usuario).select_related("tag")

@@ -142,3 +142,20 @@ export interface Roteiro {
 export type EstadoAgenda =
   | { conectada: false }
   | { conectada: true; servico: string; lida_em: string | null; erro: string; dias_livres: string[] }
+
+/** Uma frase do perfil de gosto (tela Seu gosto). O motivo vai entre `antes` e `depois`. */
+export interface LinhaGosto {
+  tag: string
+  nome: string
+  tipo: 'gosta' | 'expectativa' | 'pendente' | 'contraste' | 'ocasiao' | 'nao_curte' | 'declarada'
+  antes: string
+  depois: string
+  prova: string
+}
+
+export interface Gosto {
+  linhas: LinhaGosto[]
+  esquecidos: { tag: string; nome: string }[]
+  visitas: number
+  motivos_salvos: number
+}

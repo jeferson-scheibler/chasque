@@ -14,8 +14,9 @@ from lugares.osm import nome_da_categoria
 from lugares.serializers import LugarSerializer
 from salvos.models import Salvo
 
-from .models import Ocasiao, PesoGosto, PreferenciaDeclarada, Registro
+from .models import GostoEsquecido, Ocasiao, PesoGosto, PreferenciaDeclarada, Registro
 from .comunidade import recalcular_motivos
+from .gosto import linhas_do_gosto
 from .perfil import recalcular_perfil
 from .serializers import RegistroSerializer
 from .sugestoes import TIPOS, origem_da_busca, sugerir
@@ -169,6 +170,35 @@ class PreferenciasView(APIView):
                 PreferenciaDeclarada(usuario=request.user, tag=tag) for tag in set(entrada.validated_data["tags"])
             )
         return self.get(request)
+
+
+class GostoView(APIView):
+    """GET /api/me/gosto/: o perfil em frases (ver registros/gosto.py)."""
+
+    def get(self, request):
+        return Response(linhas_do_gosto(request.user))
+
+
+class GostoEsquecidoView(APIView):
+    """PUT esquece o motivo (sai do perfil e das sugestões); DELETE traz de volta. Os dois devolvem o gosto."""
+
+    def mudar(self, request, slug, esquecer):
+        tag = Tag.objects.filter(slug=slug).first()
+        if tag is None:
+            return Response({"tag": ["Motivo desconhecido."]}, status=status.HTTP_404_NOT_FOUND)
+        with transaction.atomic():
+            if esquecer:
+                GostoEsquecido.objects.get_or_create(usuario=request.user, tag=tag)
+            else:
+                GostoEsquecido.objects.filter(usuario=request.user, tag=tag).delete()
+            recalcular_perfil(request.user)
+        return Response(linhas_do_gosto(request.user))
+
+    def put(self, request, slug):
+        return self.mudar(request, slug, True)
+
+    def delete(self, request, slug):
+        return self.mudar(request, slug, False)
 
 
 class MapaView(APIView):

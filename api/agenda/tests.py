@@ -310,7 +310,8 @@ class ApiTests(APITestCase):
 
     def test_desligar_agenda(self):
         self.ligar()
-        self.assertEqual(self.client.delete("/api/agenda/").status_code, 204)
+        with mock.patch("agenda.views.timezone.localdate", return_value=SEXTA):
+            self.assertEqual(self.client.delete("/api/agenda/").status_code, 204)
         self.assertEqual(self.client.get("/api/agenda/").data, {"conectada": False})
         self.assertFalse(Roteiro.objects.filter(dia__gt=SEXTA).exists())
 

@@ -48,7 +48,7 @@ from lugares import horarios
 from lugares.models import Cidade, Lugar, MotivoComunidade
 from salvos.models import Salvo
 
-from .models import PesoGosto, PreferenciaDeclarada, Registro
+from .models import GostoEsquecido, PesoGosto, PreferenciaDeclarada, Registro
 
 PESO_PREFERENCIA = 0.75
 BONUS_SALVO = 0.5
@@ -127,7 +127,11 @@ def pesos_da_pessoa(usuario, ocasiao=""):
         pesos[slug] += peso * (0.5 if ocasiao else 1)
     for slug, peso in da_ocasiao.items():
         pesos[slug] += peso
-    for slug in PreferenciaDeclarada.objects.filter(usuario=usuario).values_list("tag__slug", flat=True):
+    for slug in (
+        PreferenciaDeclarada.objects.filter(usuario=usuario)
+        .exclude(tag__in=GostoEsquecido.objects.filter(usuario=usuario).values("tag"))
+        .values_list("tag__slug", flat=True)
+    ):
         pesos[slug] += PESO_PREFERENCIA
     return dict(pesos)
 
