@@ -53,6 +53,7 @@ export function quandoDoRoteiro(iso: string) {
 export function tituloDoRoteiro(r: Roteiro) {
   const dia = nomeDoDia(r.dia)
   const Dia = dia[0].toUpperCase() + dia.slice(1)
+  if (r.plano && r.cidade) return `${Dia} em ${r.cidade}`
   if (r.viagem && r.cidade) return `Bate e volta para ${r.cidade}`
   return r.cidade ? `${Dia} em ${r.cidade}` : `${Dia} livre`
 }

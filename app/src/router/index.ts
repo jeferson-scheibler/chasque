@@ -17,6 +17,8 @@ const routes: RouteRecordRaw[] = [
       { path: '', redirect: '/abas/lugares' },
       { path: 'sugestoes', component: () => import('@/views/SugestoesPage.vue') },
       { path: 'sugestoes/roteiro/:id(\\d+)', component: () => import('@/views/RoteiroPage.vue') },
+      { path: 'sugestoes/viagem', component: () => import('@/views/ViagemNovaPage.vue') },
+      { path: 'sugestoes/viagem/:id(\\d+)', component: () => import('@/views/BaralhoPage.vue') },
       { path: 'registrar', redirect: '/abas/lugares/visita/nova' },
       { path: 'lugares', component: () => import('@/views/LugaresPage.vue') },
       { path: 'lugares/salvo/:id(\\d+)', component: () => import('@/views/SalvoPage.vue') },

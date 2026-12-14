@@ -15,6 +15,20 @@
       </vazio>
 
       <template v-else>
+        <nav v-if="roteiro.plano && roteiro.plano.dias.length > 1" class="dias" aria-label="Dias da viagem">
+          <router-link
+            v-for="(d, i) in roteiro.plano.dias"
+            :key="d.id"
+            :to="`/abas/sugestoes/roteiro/${d.id}`"
+            replace
+            class="dias__dia"
+            :class="{ ativo: d.id === roteiro.id }"
+            :aria-current="d.id === roteiro.id ? 'page' : undefined"
+          >
+            <span class="dias__n">Dia {{ i + 1 }}</span>
+            <span class="dias__quando">{{ diaCurto(d.dia) }}</span>
+          </router-link>
+        </nav>
         <p class="abertura">
           Juntamos {{ contagem }}, perto um do outro, na ordem de um dia de passeio.
         </p>
@@ -50,7 +64,10 @@
           <a class="botao botao--sol" :href="linkDoMapa" target="_blank" rel="noopener noreferrer">
             <ion-icon :icon="navigateOutline" aria-hidden="true" />Abrir o caminho no mapa
           </a>
-          <button type="button" class="botao botao--texto" @click="dispensar">Agora não</button>
+          <router-link v-if="roteiro.plano" :to="`/abas/sugestoes/viagem/${roteiro.plano.id}`" class="botao botao--texto">
+            Trocar lugares no baralho
+          </router-link>
+          <button v-else type="button" class="botao botao--texto" @click="dispensar">Agora não</button>
         </div>
         <p class="nota">
           Horários do OpenStreetMap: confira antes de sair. Paradas marcadas como sugestão vêm das Sugestões do Chasque.
@@ -63,13 +80,13 @@
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage, IonSpinner, toastController } from '@ionic/vue'
 import { cafeOutline, moonOutline, navigateOutline, restaurantOutline, sunnyOutline } from 'ionicons/icons'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Faixa from '@/components/Faixa.vue'
 import Vazio from '@/components/Vazio.vue'
 import { iconeDaCategoria } from '@/categorias'
 import { api } from '@/services/api'
-import { quandoDoRoteiro, tituloDoRoteiro, useRoteiros } from '@/stores/roteiros'
+import { dataDoDia, nomeDoDia, quandoDoRoteiro, tituloDoRoteiro, useRoteiros } from '@/stores/roteiros'
 import { NOME_DO_MOMENTO, resumoDoLugar, type Momento, type Parada, type Roteiro } from '@/types'
 
 const ICONE_DO_MOMENTO: Record<Momento, string> = {
@@ -85,13 +102,30 @@ const roteiros = useRoteiros()
 const roteiro = ref<Roteiro | null>(null)
 const carregando = ref(true)
 
-const subtitulo = computed(() => (roteiro.value ? `Agenda livre ${quandoDoRoteiro(roteiro.value.dia)}` : undefined))
+const subtitulo = computed(() => {
+  const r = roteiro.value
+  if (!r) return undefined
+  if (r.plano) {
+    const n = r.plano.dias.findIndex((d) => d.id === r.id) + 1
+    const quando = quandoDoRoteiro(r.dia)
+    return r.plano.dias.length > 1 ? `Dia ${n} de ${r.plano.dias.length}, ${quando}` : `Viagem, ${quando}`
+  }
+  return `Agenda livre ${quandoDoRoteiro(r.dia)}`
+})
 const contagem = computed(() => {
   const n = roteiro.value?.paradas.length ?? 0
   const meus = roteiro.value?.paradas.filter((p) => p.salvo).length ?? 0
-  if (meus === n) return `${n} lugares que você salvou`
-  return `${meus === 1 ? '1 lugar que você salvou' : `${meus} lugares que você salvou`} e ${n - meus === 1 ? 'uma sugestão' : `${n - meus} sugestões`}`
+  const verbo = roteiro.value?.plano ? 'marcou' : 'salvou'
+  const lugares = (q: number) => (q === 1 ? `1 lugar que você ${verbo}` : `${q} lugares que você ${verbo}`)
+  if (meus === n) return lugares(n)
+  return `${lugares(meus)} e ${n - meus === 1 ? 'uma sugestão' : `${n - meus} sugestões`}`
 })
+
+function diaCurto(iso: string) {
+  const d = dataDoDia(iso)
+  const nome = nomeDoDia(iso)
+  return `${nome[0].toUpperCase()}${nome.slice(1, 3)} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+}
 
 // Google Maps monta o caminho com as paradas na ordem do roteiro
 const linkDoMapa = computed(() => {
@@ -131,7 +165,8 @@ async function dispensar() {
   }
 }
 
-onMounted(async () => {
+async function carregar() {
+  carregando.value = !roteiro.value
   try {
     roteiro.value = await api<Roteiro>(`/roteiros/${route.params.id}/`)
     roteiros.marcarVisto(roteiro.value.id)
@@ -140,10 +175,50 @@ onMounted(async () => {
   } finally {
     carregando.value = false
   }
+}
+
+onMounted(carregar)
+// troca de dia da viagem: mesma tela, outro id. A rota é global no Ionic, então só vale a deste caminho.
+watch(() => route.params.id, (novo) => {
+  if (novo && route.path.startsWith('/abas/sugestoes/roteiro/') && Number(novo) !== roteiro.value?.id) void carregar()
 })
 </script>
 
 <style scoped>
+.dias {
+  display: flex;
+  gap: 8px;
+  margin: 6px 16px 0;
+}
+
+.dias__dia {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 6px;
+  border-radius: 14px;
+  color: var(--chasque-tinta-suave);
+  background: var(--chasque-papel);
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.dias__dia.ativo {
+  color: var(--chasque-faixa-texto);
+  background: var(--chasque-faixa);
+}
+
+.dias__n {
+  font-family: var(--chasque-fonte-titulo);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.dias__quando {
+  font-size: 0.78rem;
+}
+
 .abertura {
   margin: 10px 20px 8px;
   line-height: 1.5;

@@ -23,7 +23,16 @@ class RoteiroSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Roteiro
-        fields = ["id", "dia", "cidade", "viagem", "visto", "paradas"]
+        fields = ["id", "dia", "cidade", "viagem", "visto", "paradas", "plano"]
+
+    plano = serializers.SerializerMethodField()
+
+    def get_plano(self, roteiro):
+        """A viagem montada pela pessoa, com os dias dela, para a tela trocar de dia."""
+        if not roteiro.plano_id:
+            return None
+        dias = list(Roteiro.objects.filter(plano_id=roteiro.plano_id).order_by("dia").values("id", "dia"))
+        return {"id": roteiro.plano_id, "dias": dias}
 
     def get_visto(self, roteiro):
         return roteiro.visto_em is not None

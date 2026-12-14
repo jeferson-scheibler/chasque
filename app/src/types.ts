@@ -137,6 +137,8 @@ export interface Roteiro {
   viagem: boolean
   visto: boolean
   paradas: Parada[]
+  /** Dia de uma viagem montada pela pessoa (Planejar viagem), com os outros dias dela. */
+  plano: { id: number; dias: { id: number; dia: string }[] } | null
 }
 
 export type EstadoAgenda =
@@ -158,4 +160,35 @@ export interface Gosto {
   esquecidos: { tag: string; nome: string }[]
   visitas: number
   motivos_salvos: number
+}
+
+export interface CidadeProxima {
+  id: number
+  nome: string
+  lugares: number
+  km: number
+}
+
+export interface Viagem {
+  id: number
+  cidade_base: { id: number; nome: string }
+  cidades: { id: number; nome: string }[]
+  inicio: string
+  dias: number
+  quero: { id: number; nome: string; categoria: string }[]
+  pulados: number
+  roteiros: { id: number; dia: string }[]
+  sobras?: { id: number; nome: string }[]
+}
+
+/** Uma carta do baralho da viagem. */
+export interface CartaViagem {
+  lugar: Lugar
+  grupo: 'passeio' | 'comida' | 'outro'
+  motivos: string[]
+  combina: string[]
+  salvo: boolean
+  visitado: boolean
+  km_da_base: number
+  horario: string
 }

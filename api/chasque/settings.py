@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "salvos",
     "pessoas",
     "agenda",
+    "viagens",
 ]
 
 MIDDLEWARE = [

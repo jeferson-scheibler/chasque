@@ -83,7 +83,8 @@
       >
         <span class="convite-fds__topo">
           <span class="convite-fds__chamada">
-            {{ proximoRoteiro.viagem && proximoRoteiro.cidade ? `Bate e volta para ${proximoRoteiro.cidade}` : 'Aproveite o fim de semana' }}
+            {{ proximoRoteiro.plano && proximoRoteiro.cidade ? `Sua viagem para ${proximoRoteiro.cidade}`
+              : proximoRoteiro.viagem && proximoRoteiro.cidade ? `Bate e volta para ${proximoRoteiro.cidade}` : 'Aproveite o fim de semana' }}
           </span>
           <span v-if="!proximoRoteiro.visto" class="convite-fds__novo">Novo</span>
         </span>
@@ -95,6 +96,15 @@
           <ilustracao nome="mapa" class="convite-fds__mapa" />
         </span>
         <span class="convite-fds__acao">Ver roteiro<ion-icon :icon="arrowForward" aria-hidden="true" /></span>
+      </router-link>
+
+      <router-link to="/abas/sugestoes/viagem" class="planejar">
+        <span class="planejar__icone" aria-hidden="true"><ion-icon :icon="airplaneOutline" /></span>
+        <span class="planejar__texto">
+          <span class="planejar__titulo">Planejar uma viagem</span>
+          <span class="planejar__meta">Escolha as cidades e arraste os lugares que quer conhecer</span>
+        </span>
+        <ion-icon :icon="arrowForward" class="planejar__seta" aria-hidden="true" />
       </router-link>
 
       <div v-if="carregando && !carregou" class="esqueleto" aria-label="Carregando">
@@ -212,7 +222,7 @@ import {
   actionSheetController, IonContent, IonIcon, IonPage, IonRefresher, IonRefresherContent, IonSkeletonText,
   onIonViewWillEnter, type RefresherCustomEvent,
 } from '@ionic/vue'
-import { arrowForward, calendarOutline, locationOutline, navigateOutline, peopleCircleOutline, peopleOutline, timeOutline } from 'ionicons/icons'
+import { airplaneOutline, arrowForward, calendarOutline, locationOutline, navigateOutline, peopleCircleOutline, peopleOutline, timeOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EscolherCidade from '@/components/EscolherCidade.vue'
@@ -943,6 +953,69 @@ onIonViewWillEnter(() => {
 ion-skeleton-text {
   --background: var(--chasque-neblina);
   --background-rgb: 235, 228, 213;
+}
+
+/* entrada da viagem: discreta, abaixo do convite, com o avião no círculo ocre dos botões principais */
+.planejar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 16px 6px;
+  padding: 12px 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--chasque-ocre) 70%, transparent);
+  border-radius: 18px;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.planejar:active {
+  transform: scale(0.985);
+  background: color-mix(in srgb, var(--chasque-ocre) 10%, transparent);
+}
+
+.planejar__icone {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 20px;
+  color: var(--chasque-sobre-ocre);
+  background: var(--chasque-ocre);
+  transform: rotate(-20deg);
+  transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.planejar:hover .planejar__icone,
+.planejar:active .planejar__icone {
+  transform: rotate(0deg) translateX(2px);
+}
+
+.planejar__texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.planejar__titulo {
+  font-family: var(--chasque-fonte-titulo);
+  font-size: 1.02rem;
+  font-weight: 650;
+  color: var(--chasque-tinta);
+}
+
+.planejar__meta {
+  font-size: 0.84rem;
+  color: var(--chasque-tinta-suave);
+}
+
+.planejar__seta {
+  flex: none;
+  font-size: 18px;
+  color: var(--chasque-ocre);
 }
 
 /* convite do fim de semana: liso, com o dia em tipo grande; a única marca é a borda de cima (ver borda-rs.ts) */

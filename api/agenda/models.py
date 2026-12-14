@@ -25,6 +25,8 @@ class Roteiro(models.Model):
     dia = models.DateField()
     cidade = models.CharField(max_length=120, blank=True)
     viagem = models.BooleanField(default=False, help_text="Fora da cidade base da pessoa.")
+    # dia de uma viagem que a pessoa montou: a leitura da agenda não mexe nele
+    plano = models.ForeignKey("viagens.Viagem", null=True, blank=True, on_delete=models.CASCADE, related_name="roteiros")
     criado_em = models.DateTimeField(auto_now_add=True)
     notificado_em = models.DateTimeField(null=True, blank=True)
     visto_em = models.DateTimeField(null=True, blank=True)

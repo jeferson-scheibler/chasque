@@ -40,7 +40,8 @@ def ler(agenda, hoje=None):
 def atualizar_roteiros(usuario, livres, hoje):
     """Tira os roteiros de dias que deixaram de ser livres e cria os que faltam."""
     livres = {date.fromisoformat(d) for d in livres}
-    Roteiro.objects.filter(usuario=usuario, dia__gt=hoje).exclude(dia__in=livres).delete()
+    # dia de viagem montada pela pessoa fica: ela pode ter posto a viagem na agenda
+    Roteiro.objects.filter(usuario=usuario, dia__gt=hoje, plano__isnull=True).exclude(dia__in=livres).delete()
     for dia in sorted(livres):
         if dia > hoje:
             criar(usuario, dia)

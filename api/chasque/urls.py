@@ -21,5 +21,6 @@ urlpatterns = [
     path("api/", include("registros.urls")),
     path("api/", include("pessoas.urls")),
     path("api/", include("agenda.urls")),
+    path("api/", include("viagens.urls")),
     path("admin/", admin.site.urls),
 ]
