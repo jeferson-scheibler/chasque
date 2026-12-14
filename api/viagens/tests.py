@@ -175,6 +175,23 @@ class RoteiroTests(Base):
         r = self.client.post(f"/api/viagens/{vid}/roteiro/")
         self.assertEqual(len(r.data["sobras"]), 1)  # 2 de manhã, 3 à tarde, 1 à noite
 
+    def test_quero_poe_o_ingresso_na_fila_e_o_roteiro_mostra(self):
+        from lugares.models import Ingresso
+
+        parque = self.lugar("Parque", "tourism=theme_park")
+        cafe = self.lugar("Café", "amenity=cafe")
+        vid = self.viagem()
+        self.quero(vid, parque, cafe)
+        self.assertEqual(list(Ingresso.objects.values_list("lugar__nome", "estado")), [("Parque", "pendente")])
+        Ingresso.objects.update(estado="pronto", cobra="sim", preco="R$ 95 adulto", fonte="site",
+                                link_compra="https://loja.parque.com.br/", site="https://parque.com.br")
+        r = self.client.post(f"/api/viagens/{vid}/roteiro/")
+        paradas = self.client.get(f"/api/roteiros/{r.data['roteiros'][0]['id']}/").data["paradas"]
+        por_nome = {p["lugar"]["nome"]: p["ingresso"] for p in paradas}
+        self.assertEqual(por_nome["Parque"]["preco"], "R$ 95 adulto")
+        self.assertEqual(por_nome["Parque"]["link_compra"], "https://loja.parque.com.br/")
+        self.assertIsNone(por_nome["Café"])  # café não tem ingresso
+
     def test_sem_nada_marcado_nao_monta(self):
         vid = self.viagem()
         self.assertEqual(self.client.post(f"/api/viagens/{vid}/roteiro/").status_code, 400)

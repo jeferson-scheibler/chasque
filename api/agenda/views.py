@@ -76,6 +76,7 @@ def roteiros_da_pessoa(usuario):
     return (
         Roteiro.objects.filter(usuario=usuario, dia__gte=timezone.localdate(), dispensado_em__isnull=True)
         .prefetch_related("paradas__lugar__tags", "paradas__lugar__motivos_comunidade__tag")
+        .prefetch_related("paradas__lugar__ingresso")
     )
 
 

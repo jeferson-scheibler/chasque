@@ -45,10 +45,10 @@ class Cliente(Protocol):
     def ler(self, entrada: Entrada) -> Leitura: ...
 
 
-def cliente_padrao() -> Cliente | None:
+def cliente_padrao(modelo="") -> Cliente | None:
     """O cliente configurado, ou None quando não há chave (aí nada é enviado e as intenções esperam)."""
     if not settings.GEMINI_CHAVE:
         return None
     from .gemini import ClienteGemini
 
-    return ClienteGemini(chave=settings.GEMINI_CHAVE, modelo=settings.GEMINI_MODELO)
+    return ClienteGemini(chave=settings.GEMINI_CHAVE, modelo=modelo or settings.GEMINI_MODELO)

@@ -1,4 +1,5 @@
-"""Cliente do Gemini (API REST do Google AI Studio) para ler a intenção de um link salvo.
+"""Cliente do Gemini (API REST do Google AI Studio). Lê a intenção de um link salvo e, com gerar_json, serve a
+outras leituras de texto (o site oficial de um lugar, em lugares/ingressos.py).
 
 Usa a API direto por HTTP, sem SDK, com saída em JSON restrita por schema: os motivos só podem ser os slugs
 que vieram na entrada. Mesmo assim, quem valida a resposta é intencoes.aplicar.
@@ -72,18 +73,7 @@ def pedido(entrada: Entrada):
 
 def leitura_da_resposta(dados):
     """Tira a Leitura do corpo do generateContent. ErroIA se veio bloqueada ou fora do formato."""
-    candidatos = dados.get("candidates") or []
-    if not candidatos:
-        motivo = (dados.get("promptFeedback") or {}).get("blockReason", "sem resposta")
-        raise ErroIA(f"resposta vazia ({motivo})")
-    partes = (candidatos[0].get("content") or {}).get("parts") or []
-    texto = "".join(p.get("text", "") for p in partes if not p.get("thought"))
-    try:
-        bruto = json.loads(texto)
-    except ValueError as erro:
-        raise ErroIA(f"JSON inválido ({candidatos[0].get('finishReason', '?')})") from erro
-    if not isinstance(bruto, dict):
-        raise ErroIA("a resposta não é um objeto")
+    bruto = json_da_resposta(dados)
 
     def texto_de(chave):
         valor = bruto.get(chave, "")
@@ -99,15 +89,52 @@ def leitura_da_resposta(dados):
     )
 
 
+def json_da_resposta(dados):
+    """O objeto JSON que o modelo devolveu. ErroIA se veio bloqueado ou fora do formato."""
+    candidatos = dados.get("candidates") or []
+    if not candidatos:
+        motivo = (dados.get("promptFeedback") or {}).get("blockReason", "sem resposta")
+        raise ErroIA(f"resposta vazia ({motivo})")
+    partes = (candidatos[0].get("content") or {}).get("parts") or []
+    texto = "".join(p.get("text", "") for p in partes if not p.get("thought"))
+    try:
+        bruto = json.loads(texto)
+    except ValueError as erro:
+        raise ErroIA(f"JSON inválido ({candidatos[0].get('finishReason', '?')})") from erro
+    if not isinstance(bruto, dict):
+        raise ErroIA("a resposta não é um objeto")
+    return bruto
+
+
+def pedido_json(instrucao, texto, esquema, temperatura=0.1):
+    """Corpo de um generateContent com instrução de sistema e saída em JSON restrita pelo esquema."""
+    return {
+        "systemInstruction": {"parts": [{"text": instrucao}]},
+        "contents": [{"role": "user", "parts": [{"text": texto}]}],
+        "generationConfig": {
+            "temperature": temperatura,
+            "responseMimeType": "application/json",
+            "responseSchema": esquema,
+        },
+    }
+
+
 class ClienteGemini:
     def __init__(self, chave, modelo=""):
         self.chave = chave
         self.modelo = modelo or MODELO_PADRAO
 
     def ler(self, entrada: Entrada) -> Leitura:
+        return leitura_da_resposta(self.chamar(pedido(entrada)))
+
+    def gerar_json(self, instrucao, texto, esquema):
+        """Para outros usos além da intenção (ex.: lugares.ingressos): devolve o objeto JSON da resposta."""
+        return json_da_resposta(self.chamar(pedido_json(instrucao, texto, esquema)))
+
+    def chamar(self, corpo):
         requisicao = urllib.request.Request(
             URL.format(modelo=self.modelo),
-            data=json.dumps(pedido(entrada)).encode(),
+            data=json.dumps(corpo).encode(),
             headers={"Content-Type": "application/json", "x-goog-api-key": self.chave},
             method="POST",
         )
@@ -123,4 +150,4 @@ class ClienteGemini:
             raise IAIndisponivel(f"sem conexão: {erro}") from erro
         except ValueError as erro:
             raise IAIndisponivel("corpo da resposta não é JSON") from erro
-        return leitura_da_resposta(dados)
+        return dados

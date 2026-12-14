@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from agenda.roteiros import km
 from lugares import horarios
+from lugares.ingressos import pedir as pedir_ingressos
 from lugares.models import Cidade, Lugar
 from lugares.serializers import LugarSerializer
 
@@ -154,6 +155,9 @@ class EscolhasView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
         Escolha.objects.update_or_create(viagem=viagem, lugar_id=lugar_id,
                                          defaults={"quer": entrada.validated_data["quer"]})
+        if entrada.validated_data["quer"]:
+            # já põe na fila do ingresso: quando o roteiro sair, o valor costuma estar lá
+            pedir_ingressos(Lugar.objects.filter(id=lugar_id))
         return Response(resumo(viagem))
 
 

@@ -104,3 +104,34 @@ class MotivoComunidade(models.Model):
 
     def __str__(self):
         return f"{self.lugar}: {self.tag} ({self.pessoas})"
+
+
+class Ingresso(models.Model):
+    """Se o lugar cobra entrada, quanto e onde comprar (lugares/ingressos.py). É do lugar, não da pessoa: uma
+    leitura serve para todo mundo. Vem do OpenStreetMap e do texto do site oficial; nada é procurado na internet."""
+
+    class Estado(models.TextChoices):
+        PENDENTE = "pendente", "Na fila"
+        PRONTO = "pronto", "Lido"
+        FALHOU = "falhou", "Não deu para ler"
+
+    class Cobra(models.TextChoices):
+        SIM = "sim", "Cobra entrada"
+        NAO = "nao", "Entrada gratuita"
+
+    lugar = models.OneToOneField(Lugar, on_delete=models.CASCADE, related_name="ingresso")
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDENTE, db_index=True)
+    cobra = models.CharField(max_length=3, choices=Cobra.choices, blank=True, help_text="Vazio: ninguém diz.")
+    preco = models.CharField(max_length=160, blank=True, help_text="Como o site escreve, ex.: R$ 120 adulto.")
+    trecho = models.CharField(max_length=300, blank=True, help_text="Pedaço do site onde está o preço: a prova.")
+    link_compra = models.URLField(max_length=600, blank=True)
+    site = models.URLField(max_length=600, blank=True)
+    fonte = models.CharField(max_length=4, blank=True, help_text="osm ou site: de onde veio cobra/preço.")
+    conferido_em = models.DateTimeField(null=True, blank=True)
+    tentativas = models.PositiveSmallIntegerField(default=0)
+    erro = models.CharField(max_length=200, blank=True)
+    modelo = models.CharField(max_length=60, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Ingresso de {self.lugar} ({self.estado})"

@@ -56,6 +56,24 @@
               <p v-if="p.intencao" class="parada__intencao">
                 Você salvou por <strong>{{ p.intencao }}</strong>
               </p>
+              <div v-if="textoDoIngresso(p)" class="ingresso">
+                <p class="ingresso__texto">
+                  <ion-icon :icon="ticketOutline" aria-hidden="true" />
+                  <span>
+                    <template v-for="(pedaco, j) in textoDoIngresso(p)!.partes" :key="j">
+                      <strong v-if="pedaco.forte">{{ pedaco.texto }}</strong><template v-else>{{ pedaco.texto }}</template>
+                    </template>
+                    <small v-if="textoDoIngresso(p)!.nota">{{ textoDoIngresso(p)!.nota }}</small>
+                  </span>
+                </p>
+                <a
+                  v-if="textoDoIngresso(p)!.link"
+                  class="ingresso__link"
+                  :href="textoDoIngresso(p)!.link!.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{{ textoDoIngresso(p)!.link!.rotulo }}<ion-icon :icon="openOutline" aria-hidden="true" /></a>
+              </div>
             </div>
           </li>
         </ol>
@@ -70,7 +88,7 @@
           <button v-else type="button" class="botao botao--texto" @click="dispensar">Agora não</button>
         </div>
         <p class="nota">
-          Horários do OpenStreetMap: confira antes de sair. Paradas marcadas como sugestão vêm das Sugestões do Chasque.
+          Horários do OpenStreetMap e ingressos lidos no site de cada lugar: confira antes de sair. Paradas marcadas como sugestão vêm das Sugestões do Chasque.
         </p>
       </template>
     </ion-content>
@@ -79,15 +97,15 @@
 
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage, IonSpinner, toastController } from '@ionic/vue'
-import { cafeOutline, moonOutline, navigateOutline, restaurantOutline, sunnyOutline } from 'ionicons/icons'
-import { computed, onMounted, ref, watch } from 'vue'
+import { cafeOutline, moonOutline, navigateOutline, openOutline, restaurantOutline, sunnyOutline, ticketOutline } from 'ionicons/icons'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Faixa from '@/components/Faixa.vue'
 import Vazio from '@/components/Vazio.vue'
 import { iconeDaCategoria } from '@/categorias'
 import { api } from '@/services/api'
 import { dataDoDia, nomeDoDia, quandoDoRoteiro, tituloDoRoteiro, useRoteiros } from '@/stores/roteiros'
-import { NOME_DO_MOMENTO, resumoDoLugar, type Momento, type Parada, type Roteiro } from '@/types'
+import { NOME_DO_MOMENTO, resumoDoLugar, type Ingresso, type Momento, type Parada, type Roteiro } from '@/types'
 
 const ICONE_DO_MOMENTO: Record<Momento, string> = {
   manha: cafeOutline,
@@ -150,6 +168,64 @@ function metaDaParada(p: Parada) {
   return [resumo, horario].filter(Boolean).join(', ') || 'Lugar'
 }
 
+interface TextoDoIngresso {
+  partes: { texto: string; forte?: boolean }[]
+  nota: string
+  link: { href: string; rotulo: string } | null
+}
+
+function conferido(i: Ingresso) {
+  if (!i.conferido_em) return ''
+  const d = new Date(i.conferido_em)
+  const data = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+  return i.fonte === 'site' ? `Conferido no site oficial em ${data}. Pode ter mudado.` : `Segundo o OpenStreetMap, em ${data}.`
+}
+
+// o que o Chasque sabe do ingresso, dito com a fonte; sem nada a dizer, a linha nem aparece
+function textoDoIngresso(p: Parada): TextoDoIngresso | null {
+  const i = p.ingresso
+  if (!i || i.estado === 'sem_fila' || i.estado === 'falhou') return null
+  if (i.estado === 'pendente') {
+    return { partes: [{ texto: 'Procurando o valor do ingresso no site oficial' }], nota: '', link: null }
+  }
+  const compra = i.link_compra ? { href: i.link_compra, rotulo: 'Comprar' } : null
+  const site = i.site ? { href: i.site, rotulo: 'Site' } : null
+  if (i.cobra === 'nao') return { partes: [{ texto: 'Entrada gratuita' }], nota: conferido(i), link: null }
+  if (i.cobra === 'sim' && i.preco) {
+    return { partes: [{ texto: 'Ingresso ' }, { texto: i.preco, forte: true }], nota: conferido(i), link: compra ?? site }
+  }
+  if (i.cobra === 'sim') {
+    return {
+      partes: [{ texto: compra ? 'Cobra entrada. O valor aparece na compra' : 'Cobra entrada. O valor está no site' }],
+      nota: '',
+      link: compra ?? site,
+    }
+  }
+  if (site) return { partes: [{ texto: 'Entrada e valores no site oficial' }], nota: '', link: site }
+  return null
+}
+
+// o leitor confere alguns lugares por minuto: enquanto algum estiver na fila, a tela pergunta de novo
+let espera: ReturnType<typeof setTimeout> | undefined
+const VOLTAS = 12
+let voltas = 0
+function vigiarIngressos() {
+  clearTimeout(espera)
+  const pendente = roteiro.value?.paradas.some((p) => p.ingresso?.estado === 'pendente')
+  if (!pendente || voltas >= VOLTAS) return
+  voltas += 1
+  espera = setTimeout(async () => {
+    try {
+      const novo = await api<Roteiro>(`/roteiros/${roteiro.value!.id}/`)
+      if (novo.id === roteiro.value?.id) roteiro.value = novo
+    } catch {
+      /* tenta na próxima volta */
+    }
+    vigiarIngressos()
+  }, 20000)
+}
+onBeforeUnmount(() => clearTimeout(espera))
+
 async function dispensar() {
   if (!roteiro.value) return
   const id = roteiro.value.id
@@ -170,6 +246,8 @@ async function carregar() {
   try {
     roteiro.value = await api<Roteiro>(`/roteiros/${route.params.id}/`)
     roteiros.marcarVisto(roteiro.value.id)
+    voltas = 0
+    vigiarIngressos()
   } catch {
     roteiro.value = null
   } finally {
@@ -317,6 +395,63 @@ a.parada__cartao:active {
 .parada__intencao strong {
   font-weight: 650;
   color: var(--chasque-tinta);
+}
+
+/* o ingresso: uma linha abaixo do cartão, sem caixa própria, com o botão de compra à direita */
+.ingresso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 4px 2px;
+}
+
+.ingresso__texto {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--chasque-tinta-suave);
+  text-wrap: pretty;
+}
+
+.ingresso__texto ion-icon {
+  flex: none;
+  margin-top: 2px;
+  font-size: 1.05rem;
+  color: var(--chasque-ocre);
+}
+
+.ingresso__texto strong {
+  font-weight: 700;
+  color: var(--chasque-tinta);
+}
+
+.ingresso__texto small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.ingresso__link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--chasque-tinta);
+  background: color-mix(in srgb, var(--chasque-ocre) 18%, transparent);
+  text-decoration: none;
+  transition: transform 0.15s ease;
+}
+
+.ingresso__link:active {
+  transform: scale(0.96);
 }
 
 .parada__origem {

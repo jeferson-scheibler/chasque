@@ -125,6 +125,8 @@ VAPID_CONTATO = os.environ.get("VAPID_CONTATO", "mailto:contato@chasque.app")
 # IA que lê por que a pessoa salvou um link (salvos/intencoes.py). Sem a chave, nada é enviado a ninguém.
 GEMINI_CHAVE = os.environ.get("GEMINI_CHAVE", "")
 GEMINI_MODELO = os.environ.get("GEMINI_MODELO", "")
+# leitura do site oficial para o ingresso (lugares/ingressos.py): texto mais simples, modelo mais leve
+GEMINI_MODELO_INGRESSOS = os.environ.get("GEMINI_MODELO_INGRESSOS", "") or "gemini-3.5-flash-lite"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

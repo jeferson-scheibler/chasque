@@ -15,6 +15,7 @@ from django.utils import timezone
 from agenda.models import Parada, Roteiro
 from agenda.roteiros import HORA_DO_MOMENTO, cidade_do_roteiro, km
 from lugares import horarios
+from lugares.ingressos import pedir as pedir_ingressos
 from registros.sugestoes import sugerir
 
 from .baralho import COMIDA, PASSEIO, dias_da_viagem, nome_comparavel
@@ -188,4 +189,5 @@ def montar(viagem):
             for i, p in enumerate(paradas)
         ])
         roteiros.append(roteiro)
+        pedir_ingressos(p["lugar"] for p in paradas)
     return roteiros, sobras

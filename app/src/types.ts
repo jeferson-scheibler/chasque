@@ -128,6 +128,21 @@ export interface Parada {
   intencao: string
   horario: string
   km_da_anterior: number | null
+  /** Só nos dias de viagem e só para passeio: cobra entrada? quanto? onde comprar? Null para restaurante. */
+  ingresso?: Ingresso | null
+}
+
+export interface Ingresso {
+  /** sem_fila: roteiro antigo, nunca pedido. pendente: o Chasque ainda vai ler. falhou: não deu. */
+  estado: 'sem_fila' | 'pendente' | 'pronto' | 'falhou'
+  cobra?: '' | 'sim' | 'nao'
+  /** Como o site escreve, ex.: "Adulto: R$ 95,00". */
+  preco?: string
+  link_compra?: string
+  site?: string
+  /** osm: veio do mapa. site: lido no site oficial. */
+  fonte?: '' | 'osm' | 'site'
+  conferido_em?: string | null
 }
 
 export interface Roteiro {

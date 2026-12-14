@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from lugares import horarios
+from lugares.ingressos import dados as dados_do_ingresso
 from lugares.serializers import LugarSerializer
 from salvos.intencoes import frases_por_lugar
 from salvos.models import Salvo
@@ -56,5 +57,7 @@ class RoteiroSerializer(serializers.ModelSerializer):
                 "intencao": frases.get(p.lugar_id, ""),
                 "horario": horarios.texto_do_dia(p.lugar.horario, roteiro.dia),
                 "km_da_anterior": round(km(paradas[i - 1].lugar, p.lugar), 1) if i else None,
+                # só nos dias de viagem: cobra entrada? quanto? onde comprar? (lugares/ingressos.py)
+                "ingresso": dados_do_ingresso(p.lugar) if roteiro.plano_id else None,
             })
         return saida
